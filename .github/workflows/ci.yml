@@ -1,0 +1,43 @@
+name: ClefAtelier Showcase CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  audit-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Zero-Leak Public Release Audit
+        run: python scripts/audit_public_release.py
+
+      - name: Install Python dependencies & verify backend
+        run: |
+          pip install -r backend/requirements.txt
+          python backend/synth_demo.py
+          python -m pytest backend/tests -v
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend tests, typecheck, AlphaTex & build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npx tsc --noEmit --noUnusedLocals --noUnusedParameters
+          node scripts/validate_alphatex.js
+          npm run build
